@@ -221,10 +221,12 @@ async function google(t,a){
   const img=it.imageLinks&&(it.imageLinks.thumbnail||it.imageLinks.smallThumbnail);
   return{pages:it.pageCount||'',genre:tr((it.categories||[])[0]),year:(it.publishedDate||'').slice(0,4),cover:img?img.replace('http://','https://').replace('&edge=curl',''):''};
 }
+const GRULES=[[/magic(al)? realism|realismo m[aá]gico/i,'Realismo mágico'],[/science fiction|ciencia ficci/i,'Ciencia ficción'],[/fantas/i,'Fantasía'],[/detective|mystery|misterio|polic[ií]a/i,'Misterio'],[/thriller|suspense|suspenso/i,'Suspenso'],[/horror|terror/i,'Terror'],[/romance|love stories/i,'Romance'],[/historical fiction|novela hist/i,'Novela histórica'],[/young adult|juvenile|children|infantil/i,'Infantil y juvenil'],[/comic|graphic novel/i,'Cómic'],[/poetry|poes[ií]a|poems/i,'Poesía'],[/drama|plays|teatro/i,'Teatro'],[/autobiograph|biograph|memoir/i,'Biografía'],[/self-help|autoayuda/i,'Autoayuda'],[/philosoph|filosof/i,'Filosofía'],[/psycholog|psicolog/i,'Psicología'],[/business|economics|econom[ií]a/i,'Negocios y economía'],[/cooking|cocina/i,'Cocina'],[/travel|viajes/i,'Viajes'],[/religion|religi[oó]n|theology/i,'Religión'],[/essays|ensayo/i,'Ensayo'],[/^history|historia/i,'Historia'],[/science|ciencia/i,'Ciencia'],[/fiction|novel|novela|ficci[oó]n|cuentos|short stories/i,'Novela']];
+const pickGenre=subs=>{for(const [re,l] of GRULES)if(subs.some(x=>re.test(x)))return l;return ''};
 async function openlib(t,a){
   const j=await getJSON('https://openlibrary.org/search.json?limit=5&fields=number_of_pages_median,subject,first_publish_year,cover_i&title='+encodeURIComponent(t)+(a?'&author='+encodeURIComponent(a):''));
   const d=(j.docs||[]).find(x=>x.cover_i)||(j.docs||[])[0];if(!d)return null;
-  return{pages:d.number_of_pages_median||'',genre:tr((d.subject||[])[0]),year:d.first_publish_year||'',cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:''};
+  return{pages:d.number_of_pages_median||'',genre:pickGenre(d.subject||[]),year:d.first_publish_year||'',cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:''};
 }
 async function askClaude(t,a){
   if(!sample)return null;
