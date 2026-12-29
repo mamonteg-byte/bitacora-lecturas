@@ -126,7 +126,7 @@ textarea.f{min-height:120px;resize:vertical;background-image:repeating-linear-gr
     <input class="f" id="t" required>
     <label for="au">Autor</label>
     <input class="f" id="au">
-    <div class="acts" style="margin-top:12px"><button type="button" class="btn q" id="look">Buscar datos en internet</button></div>
+    <div class="acts" style="margin-top:12px"><button type="button" class="btn" id="look">Buscar carátula y datos</button></div>
     <div class="msg" id="lmsg"></div>
     <div class="found" id="found">
       <div class="cv" id="fcv"></div>
@@ -222,7 +222,7 @@ async function remove(id){
 
 /* ---------- lookup ---------- */
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
-async function getJSON(url){const r=await withTimeout(fetch(url),7000);if(!r.ok)throw new Error(r.status);return r.json()}
+async function getJSON(url){const r=await withTimeout(fetch(url),12000);if(!r.ok)throw new Error(r.status);return r.json()}
 async function google(t,a){
   const q='intitle:'+t+(a?'+inauthor:'+a:'');
   const j=await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=5&q='+encodeURIComponent(q));
@@ -236,9 +236,22 @@ const NOF=[[/autobiograph|biograph|memoir/i,'Biografía'],[/self-help|autoayuda/
 const pickGenre=all=>{const subs=all.slice(0,30);const fic=subs.some(x=>/(^|[^-\w])(fiction|novela|ficci[oó]n|novels|cuentos|short stories)/i.test(x)&&!/non-?fiction/i.test(x));
   let best='',bs=0;for(const [re,l] of (fic?FIC:NOF)){let sc=0;subs.forEach((x,i)=>{if(re.test(x))sc+=30-i});if(sc>bs){bs=sc;best=l}}
   return best||(fic?'Novela':'')};
+const nrm=x=>String(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+async function apple(t,a){
+  const j=await getJSON('https://itunes.apple.com/search?media=ebook&country=cl&limit=10&term='+encodeURIComponent(t+(a?' '+a:'')));
+  let rs=j.results||[];if(!rs.length&&a)rs=(await getJSON('https://itunes.apple.com/search?media=ebook&country=cl&limit=10&term='+encodeURIComponent(t))).results||[];
+  const T=nrm(t),A=a?nrm(a).split(/\s+/).pop():'';
+  const x=rs.find(x=>nrm(x.trackName).includes(T)&&(!A||nrm(x.artistName).includes(A)))||rs.find(x=>!A||nrm(x.artistName).includes(A));
+  if(!x)return null;
+  const img=x.artworkUrl100||'',isbn=(img.match(/97[89]\d{10}/)||[])[0]||'';
+  const g=(x.genres||[]).find(g=>g!=='Libros')||'';
+  return{cover:img.replace(/\/\d+x\d+bb\./,'/600x600bb.'),genre:g,year:(x.releaseDate||'').slice(0,4),isbn,author:x.artistName||''};
+}
 async function openlib(t,a){
-  const j=await getJSON('https://openlibrary.org/search.json?limit=5&fields=edition_count,number_of_pages_median,subject,first_publish_year,cover_i&q='+encodeURIComponent(t+(a?' '+a:'')));
-  const ds=j.docs||[];if(!ds.length)return null;
+  const u='https://openlibrary.org/search.json?limit=5&fields=edition_count,number_of_pages_median,subject,first_publish_year,cover_i,author_name&q=';
+  let ds=(await getJSON(u+encodeURIComponent(t+(a?' '+a:'')))).docs||[];
+  if(a){const A=nrm(a).split(/\s+/).pop();ds=ds.filter(d=>(d.author_name||[]).some(n=>nrm(n).includes(A)))}
+  if(!ds.length)return null;
   const d=[...ds].sort((x,y)=>(y.edition_count||0)-(x.edition_count||0))[0];
   return{pages:d.number_of_pages_median||'',genre:pickGenre(d.subject||[]),year:d.first_publish_year||'',cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:''};
 }
@@ -249,13 +262,19 @@ async function askClaude(t,a){
   if(!r||r.encontrado===false)return null;
   return{pages:r.paginas||'',genre:r.genero||'',year:r.anio||'',cover:r.isbn?`https://covers.openlibrary.org/b/isbn/${String(r.isbn).replace(/\D/g,'')}-M.jpg?default=false`:'',author:r.autor||''};
 }
+let lastLook='',autoT=0;
 async function lookup(){
   const t=$('t').value.trim(),a=$('au').value.trim();
   if(!t){$('lmsg').textContent='Escribe primero el título.';$('t').focus();return}
   const btn=$('look');btn.disabled=true;$('lmsg').innerHTML='<span class="spin"></span>Buscando…';
   let res=null;
-  for(const fn of [google,openlib]){try{const r=await fn(t,a);if(r){res=res?{...r,...Object.fromEntries(Object.entries(res).filter(([,v])=>v))}:r}if(res&&res.pages&&res.genre&&res.cover)break}catch(e){}}
+  const got=await Promise.all([apple(t,a).catch(()=>null),openlib(t,a).catch(()=>null),google(t,a).catch(()=>null)]);
+  if(got[0]&&got[0].isbn&&!(got[1]&&got[1].pages)){try{const e=await getJSON('https://openlibrary.org/isbn/'+got[0].isbn+'.json');if(e.number_of_pages)got[0].pages=e.number_of_pages}catch(e){}}
+  for(const r of got){if(!r)continue;res=res||{};for(const k in r)if(r[k]&&!res[k])res[k]=r[k]}
+  if(res&&got[1]&&got[1].year)res.year=got[1].year;
+  lastLook=t+'|'+a;
   if(!res||!res.pages||!res.genre){try{const c=await askClaude(t,a);if(c){res={...c,...Object.fromEntries(Object.entries(res||{}).filter(([,v])=>v))};if(!a&&c.author)$('au').value=c.author}}catch(e){}}
+  if(res&&!a&&res.author)$('au').value=res.author;
   btn.disabled=false;
   if(!res){$('lmsg').textContent='No encontré datos de este libro. Puedes completarlos a mano.';return}
   if(res.pages)$('pg').value=res.pages;if(res.genre)$('gn').value=res.genre;if(res.year)$('yr').value=res.year;
@@ -277,7 +296,7 @@ function drawFound(){
 function drawStars(){$('stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=rating?'on':''}" aria-label="${n} estrella${n>1?'s':''}">★</button>`).join('')}
 $('stars').onclick=e=>{const n=+e.target.dataset.n;if(n){rating=rating===n?0:n;drawStars()}};
 function open(b){
-  editing=b||null;draft={cover:b?.cover||''};rating=b?.rating||0;
+  editing=b||null;lastLook='';draft={cover:b?.cover||''};rating=b?.rating||0;
   $('ftitle').textContent=b?'Editar libro':'Nuevo libro';
   $('t').value=b?.title||'';$('au').value=b?.author||'';$('pg').value=b?.pages||'';$('yr').value=b?.year||'';$('gn').value=b?.genre||'';
   $('rv').value=b?.review||'';$('stt').value=b?.status||'leido';$('dt').value=b?.date||new Date().toISOString().slice(0,10);
@@ -289,6 +308,8 @@ $('add').onclick=()=>open();
 $('cancel').onclick=close;
 $('veil').onclick=e=>{if(e.target===$('veil'))close()};
 $('look').onclick=lookup;
+const autoLook=()=>{clearTimeout(autoT);autoT=setTimeout(()=>{const t=$('t').value.trim(),a=$('au').value.trim();if(t.length>2&&!$('look').disabled&&t+'|'+a!==lastLook&&!editing)lookup()},1200)};
+$('t').addEventListener('input',autoLook);$('au').addEventListener('input',autoLook);
 $('t').onchange=$('au').onchange=drawFound;
 $('noCover').onclick=()=>{draft.cover='';drawFound()};
 $('photoBtn').onclick=()=>$('photo').click();
