@@ -225,7 +225,7 @@ const starStr=n=>'★'.repeat(n)+`<i>${'★'.repeat(5-n)}</i>`;
 let per=String(new Date().getFullYear());
 let lastView=[],sortV='date';
 const ST={leido:0,leyendo:1,abandonado:2};
-const recent=(a,b)=>(!a.date-!b.date)||(b.date||'').localeCompare(a.date||'')||((ST[a.status||'leido']||0)-(ST[b.status||'leido']||0))||(b.created||'').localeCompare(a.created||'');
+const recent=(a,b)=>((b.status==='leyendo')-(a.status==='leyendo'))||(!a.date-!b.date)||(b.date||'').localeCompare(a.date||'')||((ST[a.status||'leido']||0)-(ST[b.status||'leido']||0))||(b.created||'').localeCompare(a.created||'');
 function ensureOrder(){const miss=books.filter(b=>typeof b.order!=='number');if(!miss.length)return;let mx=Math.max(0,...books.filter(b=>typeof b.order==='number').map(b=>b.order));miss.sort((a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'')).forEach(b=>b.order=++mx);lsSave()}
 function render(){
   const q=$('q').value.trim().toLowerCase(),s=sortV;$('dragHint').hidden=s!=='mine';
