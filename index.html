@@ -252,7 +252,7 @@ function render(){
   const months=all?0:(per===cy?now.getMonth()+1:12);
   const fourth=all?`<div><b>${books.filter(b=>b.status==='leyendo').length}</b>leyendo</div>`:`<div><b>${(read.length/months).toLocaleString('es',{maximumFractionDigits:1})}</b>al mes</div>`;
   $('stats').innerHTML=`<div><b>${read.length}</b>leídos</div><div><b>${pages.toLocaleString('es')}</b>páginas</div><div><b>${avg}</b>promedio</div>${fourth}`;
-  const sh=[...books].sort(recent).slice(0,24);
+  const sh=lastView.slice(0,30);
   $('shelf').innerHTML=sh.map(b=>cover(b)).join('')+(sh.length<6?`<div class="ghost">${sh.length?'Tu próximo libro':'Tu primer libro'}</div>`:'');
 }
 
