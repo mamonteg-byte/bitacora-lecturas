@@ -335,7 +335,10 @@ $('del').onclick=async()=>{
   try{await remove(editing.id);close()}catch(e){$('lmsg').textContent='No se pudo eliminar.'}
 };
 function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,300/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
-$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(books,null,1)],{type:'application/json'}));a.download='bitacora-lecturas.json';a.click()};
+$('exp').onclick=async()=>{
+  const name='bitacora-lecturas-'+new Date().toISOString().slice(0,10)+'.json',blob=new Blob([JSON.stringify(books,null,1)],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Copia de mi bitácora'});note('Copia de '+books.length+' libros lista. Guárdala en Archivos o envíatela por correo.');return}}catch(err){if(err&&err.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();note('Copia de '+books.length+' libros descargada ('+name+').')};
 $('imp').onclick=()=>$('impf').click();
 $('impf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const m=new Map(books.map(b=>[b.id,b]));arr.filter(b=>b&&b.id&&b.title).forEach(b=>m.set(b.id,b));books=[...m.values()];lsSave();render();note('Copia importada: '+arr.length+' libros.')}catch(err){note('Ese archivo no es una copia válida.')}e.target.value=''};
 const pick=e=>{const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
