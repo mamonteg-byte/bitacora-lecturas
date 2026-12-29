@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-se
 .g{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .top{color:var(--cream);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:0;background:var(--green)}
 .wrap{max-width:1000px;margin:0 auto}
-h1{font:700 clamp(32px,7.5vw,50px)/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.025em;margin:0;color:var(--cream)}
+h1{font:700 clamp(25px,7.4vw,50px)/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.025em;margin:0;color:var(--cream)}
 .per{display:flex;align-items:center;gap:8px;margin-top:16px;color:#cfe0d6;font-size:15px}
 .per label{margin:0;font-weight:600}
 .per select{font:600 15px Inter,sans-serif;color:var(--cream);background:transparent;border:1px solid rgba(243,233,210,.4);border-radius:6px;padding:5px 10px;min-height:34px}
@@ -104,8 +104,13 @@ textarea.f{min-height:120px;resize:vertical}
 .firma{display:inline-flex;align-items:center;gap:7px;margin-top:10px;color:var(--cream);opacity:.7;font:400 13px/1.2 "Space Grotesk",system-ui,sans-serif;white-space:nowrap}
 .firma svg{width:18px;height:18px;flex:none}.firma b{font-weight:700}
 @media(max-width:350px){.firma{font-size:11.5px;gap:5px}.firma svg{width:16px;height:16px}}
-.pie{font-size:14px;color:var(--soft);text-align:center;padding:8px 0 110px;margin:0}
-@media(max-width:420px){.stats{gap:6px}.stats>div{padding:8px 6px}.stats b{font-size:22px}.stats{font-size:12.5px}}
+.pie{font-size:13px;color:var(--soft);text-align:center;padding:8px 0 110px;margin:0}
+@media(max-width:420px){.stats{gap:4px}.stats>div+div{padding-left:8px}.stats b{font-size:22px}.stats{font-size:13px}
+.item{gap:12px;padding:10px}.item h3{font-size:18px}.item p{font-size:14px}.tag{font-size:12px;padding:0 6px}.rv{font-size:14px}
+.item .cv .a{display:none}.item .cv{font-size:11.5px;padding:18px 6px}
+.bar{gap:8px}.bar input{flex:1 1 0}.bar select{flex:0 0 auto;width:auto}
+.sheet h2{font-size:26px}label{font-size:14px;margin-top:10px}
+.acts .btn{flex:1 1 120px}#io .btn{min-height:40px;font-size:15px;padding:8px 12px}}
 </style>
 
 <header class="top g">
@@ -122,11 +127,11 @@ textarea.f{min-height:120px;resize:vertical}
 <main class="g">
   <div class="wrap">
     <div class="bar">
-      <input id="q" type="search" placeholder="Buscar en mis libros…" aria-label="Buscar en mis libros">
+      <input id="q" type="search" placeholder="Buscar…" aria-label="Buscar en mis libros">
       <select id="sort" class="f" style="width:auto" aria-label="Ordenar">
-        <option value="date">Más recientes</option>
-        <option value="rating">Mejor valorados</option>
-        <option value="title">Título A–Z</option>
+        <option value="date">Recientes</option>
+        <option value="rating">Mejor nota</option>
+        <option value="title">A–Z</option>
       </select>
     </div>
     <div class="note" id="note" hidden></div>
@@ -134,17 +139,17 @@ textarea.f{min-height:120px;resize:vertical}
     <div class="list" id="list"></div>
     <div class="empty" id="empty" hidden>
       <h2>Tu estante está vacío</h2>
-      <p>Toca <b>Agregar libro</b>, escribe el título y el autor, y la app buscará la carátula, las páginas y el género por ti.</p>
+      <p>Toca <b>+ Agregar</b> y escribe título y autor. La app busca la carátula, las páginas y el género.</p>
     </div>
     <p class="pie">© Michel Montégu. Todos los derechos reservados.</p>
   </div>
 </main>
-<button class="btn fab" id="add">+ Agregar libro</button>
+<button class="btn fab" id="add">+ Agregar</button>
 
 <div class="veil" id="veil" hidden>
   <form class="sheet" id="form" autocomplete="off">
     <h2 id="ftitle">Nuevo libro</h2>
-    <label for="t">Título del libro</label>
+    <label for="t">Título</label>
     <input class="f" id="t" required>
     <label for="au">Autor</label>
     <input class="f" id="au">
@@ -160,7 +165,7 @@ textarea.f{min-height:120px;resize:vertical}
         <label for="gn">Género</label>
         <input class="f" id="gn">
         <div class="msg" id="coverHint" hidden>No se pudo mostrar la carátula de internet. Puedes tomarle una foto al libro o elegir una imagen.</div>
-        <button type="button" class="btn q" id="photoBtn" style="margin-top:10px;width:100%" hidden>Tomar o elegir foto de carátula</button>
+        <button type="button" class="btn q" id="photoBtn" style="margin-top:10px;width:100%" hidden>Usar mi foto</button>
         <button type="button" class="linkb" id="noCover" hidden>Quitar carátula</button>
         <input type="file" id="photo" accept="image/*" hidden>
       </div>
@@ -190,7 +195,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function setFecha(d){const [y,m,dd]=(d||'').split('-');$('dy').value=y||'';$('dm').value=m||'';$('dd').value=dd||''}
 function getFecha(){const y=$('dy').value.trim();if(!/^\d{4}$/.test(y))return '';const m=$('dm').value;if(!m)return y;const d=$('dd').value;return d?`${y}-${m}-${d}`:`${y}-${m}`}
-const fechaTxt=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return (dd?(+dd)+' de ':'')+(m?MESES[+m-1]+' de ':'')+y};
+const fechaTxt=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return 'Leído '+(dd?(+dd)+' ':'')+(m?MESES[+m-1].slice(0,3)+(MESES[+m-1].length>4?'.':'')+' ':'')+y};
 const COLORS=['#8c3b32','#a8812f','#3e5f78','#6b4a72','#3f6b55','#7a5a3a','#4d5a6b','#7d4a52'];
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
 const GENRES={'fiction':'Ficción','juvenile fiction':'Juvenil','biography & autobiography':'Biografía','history':'Historia','science':'Ciencia','philosophy':'Filosofía','poetry':'Poesía','self-help':'Autoayuda','business & economics':'Negocios y economía','psychology':'Psicología','religion':'Religión','literary criticism':'Crítica literaria','social science':'Ciencias sociales','political science':'Política','comics & graphic novels':'Cómic y novela gráfica','drama':'Teatro','travel':'Viajes','cooking':'Cocina','art':'Arte','true crime':'Crimen real','science fiction':'Ciencia ficción','fantasy':'Fantasía','mystery':'Misterio','thriller':'Suspenso','romance':'Romance','horror':'Terror','literary fiction':'Ficción literaria','health & fitness':'Salud','education':'Educación','technology & engineering':'Tecnología','computers':'Informática','mathematics':'Matemáticas','nature':'Naturaleza','music':'Música','sports & recreation':'Deportes','humor':'Humor','young adult fiction':'Juvenil'};
@@ -219,10 +224,10 @@ function render(){
   const read=books.filter(b=>(b.status||'leido')==='leido'&&inP(b));
   const pages=read.reduce((t,b)=>t+(+b.pages||0),0),rated=read.filter(b=>b.rating),avg=rated.length?(rated.reduce((t,b)=>t+b.rating,0)/rated.length).toFixed(1):'–';
   const months=all?0:(per===cy?now.getMonth()+1:12);
-  const fourth=all?`<div><b>${books.filter(b=>b.status==='leyendo').length}</b>leyendo ahora</div>`:`<div><b>${(read.length/months).toLocaleString('es',{maximumFractionDigits:1})}</b>libros por mes</div>`;
-  $('stats').innerHTML=`<div><b>${read.length}</b>libros leídos</div><div><b>${pages.toLocaleString('es')}</b>páginas</div><div><b>${avg}</b>valoración media</div>${fourth}`;
+  const fourth=all?`<div><b>${books.filter(b=>b.status==='leyendo').length}</b>leyendo</div>`:`<div><b>${(read.length/months).toLocaleString('es',{maximumFractionDigits:1})}</b>al mes</div>`;
+  $('stats').innerHTML=`<div><b>${read.length}</b>leídos</div><div><b>${pages.toLocaleString('es')}</b>páginas</div><div><b>${avg}</b>promedio</div>${fourth}`;
   const sh=[...books].sort((a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'')).slice(0,24);
-  $('shelf').innerHTML=sh.map(b=>cover(b)).join('')+(sh.length<6?`<div class="ghost">${sh.length?'Sigue llenando tu estante':'Tu primer libro irá aquí'}</div>`:'');
+  $('shelf').innerHTML=sh.map(b=>cover(b)).join('')+(sh.length<6?`<div class="ghost">${sh.length?'Tu próximo libro':'Tu primer libro'}</div>`:'');
 }
 
 /* ---------- storage ---------- */
@@ -234,7 +239,7 @@ books=lsLoad();render();
 function note(t){$('note').textContent=t||'';$('note').hidden=!t}
 
 (async()=>{
-  if(!window.claude?.use){note('Tus libros se guardan en este dispositivo. Usa Exportar para hacer una copia.');$('io').hidden=false;$('photoBtn').hidden=false;return}
+  if(!window.claude?.use){note('Tus libros se guardan en este teléfono. Haz una copia de vez en cuando.');$('io').hidden=false;$('photoBtn').hidden=false;return}
   const [d,u,a,sm]=await Promise.all(['db','user','assets','sample'].map(n=>claude.use(n).catch(()=>null)));
   assets=a;sample=sm;$('photoBtn').hidden=!assets;
   if(!d||!u){note('Inicia sesión en Claude para guardar tus libros en la nube. Por ahora se guardan en este dispositivo.');return}
@@ -316,18 +321,18 @@ async function lookup(){
   if(!res||!res.pages||!res.genre){try{const c=await askClaude(t,a);if(c){res={...c,...Object.fromEntries(Object.entries(res||{}).filter(([,v])=>v))};if(!a&&c.author)$('au').value=c.author}}catch(e){}}
   if(res&&!a&&res.author)$('au').value=res.author;
   btn.disabled=false;
-  if(!res){$('lmsg').textContent='No encontré datos de este libro. Puedes completarlos a mano.';return}
+  if(!res){$('lmsg').textContent='No lo encontré. Completa los datos a mano.';return}
   if(res.pages)$('pg').value=res.pages;if(res.genre)$('gn').value=res.genre;if(res.year)$('yr').value=res.year;
   if(res.cover){draft.cover=res.cover}
   opts=[...new Set(got.flatMap(g=>g?g.covers||[]:[]).concat(res.cover?[res.cover]:[]))].slice(0,14);
-  $('lmsg').textContent='Listo. Revisa los datos y corrige lo que haga falta.';
+  $('lmsg').textContent='Listo. Revisa los datos.';
   drawFound();
 }
 function drawOpts(){
   const el=$('opts');
   if(opts.length<2){el.hidden=true;el.innerHTML='';return}
   el.hidden=false;
-  el.innerHTML='<div class="small">Encontré varias carátulas. Toca la que prefieras:</div><div class="strip">'+opts.map(u=>`<button type="button" class="op${u===draft.cover?' on':''}" data-u="${esc(u)}"><img alt="" loading="lazy" src="${esc(u)}"></button>`).join('')+'</div>';
+  el.innerHTML='<div class="small">Elige una carátula:</div><div class="strip">'+opts.map(u=>`<button type="button" class="op${u===draft.cover?' on':''}" data-u="${esc(u)}"><img alt="" loading="lazy" src="${esc(u)}"></button>`).join('')+'</div>';
   el.querySelectorAll('img').forEach(i=>{i.addEventListener('load',()=>{if(i.naturalWidth<20)i.parentNode.remove()});i.addEventListener('error',()=>{i.parentNode.remove();if(el.querySelectorAll('.op').length<2)el.hidden=true})});
 }
 $('opts').onclick=e=>{const b=e.target.closest('.op');if(!b)return;draft.cover=b.dataset.u;drawFound()};
