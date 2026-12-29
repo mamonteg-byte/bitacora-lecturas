@@ -120,7 +120,9 @@ textarea.f{min-height:120px;resize:vertical}
 .firma{display:inline-flex;align-items:center;gap:7px;margin-top:10px;color:var(--cream);opacity:.7;font:400 13px/1.2 "Space Grotesk",system-ui,sans-serif;white-space:nowrap}
 .firma svg{width:18px;height:18px;flex:none}.firma b{font-weight:700}
 @media(max-width:350px){.firma{font-size:11.5px;gap:5px}.firma svg{width:16px;height:16px}}
-.pie{font-size:13px;color:var(--soft);text-align:center;padding:8px 0 110px;margin:0}
+.fin{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
+.fin #io{margin-top:6px}
+.pie{font-size:13px;color:var(--soft);text-align:center;padding:18px 0 110px;margin:0}
 @media(max-width:420px){.stats{gap:4px}.stats>div+div{padding-left:8px}.stats b{font-size:22px}.stats{font-size:13px}
 .item{gap:12px;padding:10px}.item h3{font-size:18px}.item p{font-size:14px}.tag{font-size:12px;padding:0 6px}.rv{font-size:14px}
 .item .cv .a{display:none}.item .cv{font-size:11.5px;padding:18px 6px}
@@ -148,12 +150,14 @@ textarea.f{min-height:120px;resize:vertical}
     </div>
     <div class="chips" id="sort" role="group" aria-label="Ordenar"><button type="button" data-v="date" class="on">Recientes</button><button type="button" data-v="mine">Mi orden</button><button type="button" data-v="saga">Sagas</button><button type="button" data-v="rating">Mejor nota</button><button type="button" data-v="title">A–Z</button></div>
     <div class="note" id="dragHint" hidden>Mantén presionados los 6 puntos y arrastra el libro.</div>
-    <div class="note" id="note" hidden></div>
-    <div class="acts" id="io" hidden style="margin-top:6px"><button type="button" class="btn q" id="exp">Exportar copia</button><button type="button" class="btn q" id="imp">Importar copia</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
     <div class="list" id="list"></div>
     <div class="empty" id="empty" hidden>
       <h2>Tu estante está vacío</h2>
       <p>Toca <b>+ Agregar</b> y escribe título y autor. La app busca la carátula, las páginas y el género.</p>
+    </div>
+    <div class="fin">
+    <div class="note" id="note" hidden></div>
+    <div class="acts" id="io" hidden style="margin-top:6px"><button type="button" class="btn q" id="exp">Exportar copia</button><button type="button" class="btn q" id="imp">Importar copia</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
     </div>
     <p class="pie">© Michel Montégu. Todos los derechos reservados.</p>
   </div>
