@@ -78,10 +78,15 @@ label{display:block;font-size:15px;font-weight:700;margin:12px 0 4px}
 .f{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 textarea.f{min-height:120px;resize:vertical}
 .saga{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px}
-.mv{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
-.arr{display:flex;flex-direction:column;gap:6px}
-.arr button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
-.arr button:disabled{opacity:.3}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;font:600 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:99px;padding:7px 13px;min-height:36px;cursor:pointer}
+.chips button.on{background:var(--green);border-color:var(--green);color:var(--cream)}
+.mv{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px;align-items:stretch;position:relative}
+.grip{display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--soft);border-radius:6px;user-select:none;-webkit-user-select:none}
+.grip svg{width:12px;height:20px;fill:currentColor}
+.mv.drag{z-index:3;opacity:.95}.mv.drag .item{box-shadow:0 10px 24px rgba(0,0,0,.25)}.mv.drag .grip{cursor:grabbing;color:var(--ink)}
+.mv.anim{transition:transform .15s}
 .grp{grid-column:1/-1;margin:14px 0 0;font:700 20px/1.2 "Space Grotesk",sans-serif;display:flex;align-items:baseline;gap:8px}
 .grp small{font:500 14px Inter,sans-serif;color:var(--soft)}
 .grp:first-child{margin-top:0}
@@ -136,14 +141,9 @@ textarea.f{min-height:120px;resize:vertical}
   <div class="wrap">
     <div class="bar">
       <input id="q" type="search" placeholder="Buscar…" aria-label="Buscar en mis libros">
-      <select id="sort" class="f" style="width:auto" aria-label="Ordenar">
-        <option value="date">Recientes</option>
-        <option value="rating">Mejor nota</option>
-        <option value="title">A–Z</option>
-        <option value="saga">Por saga</option>
-        <option value="mine">Mi orden</option>
-      </select>
     </div>
+    <div class="chips" id="sort" role="group" aria-label="Ordenar"><button type="button" data-v="date" class="on">Recientes</button><button type="button" data-v="mine">Mi orden</button><button type="button" data-v="saga">Sagas</button><button type="button" data-v="rating">Mejor nota</button><button type="button" data-v="title">A–Z</button></div>
+    <div class="note" id="dragHint" hidden>Mantén presionados los 6 puntos y arrastra el libro.</div>
     <div class="note" id="note" hidden></div>
     <div class="acts" id="io" hidden style="margin-top:6px"><button type="button" class="btn q" id="exp">Exportar copia</button><button type="button" class="btn q" id="imp">Importar copia</button><input type="file" id="impf" accept="application/json,.json" hidden></div>
     <div class="list" id="list"></div>
@@ -223,10 +223,10 @@ function cover(b,cls){
 const starStr=n=>'★'.repeat(n)+`<i>${'★'.repeat(5-n)}</i>`;
 
 let per=String(new Date().getFullYear());
-let lastView=[];
+let lastView=[],sortV='date';
 function ensureOrder(){const miss=books.filter(b=>typeof b.order!=='number');if(!miss.length)return;let mx=Math.max(0,...books.filter(b=>typeof b.order==='number').map(b=>b.order));miss.sort((a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'')).forEach(b=>b.order=++mx);lsSave()}
 function render(){
-  const q=$('q').value.trim().toLowerCase(),s=$('sort').value;
+  const q=$('q').value.trim().toLowerCase(),s=sortV;$('dragHint').hidden=s!=='mine';
   let v=books.filter(b=>!q||(b.title+' '+b.author+' '+(b.genre||'')+' '+(b.saga||'')).toLowerCase().includes(q));
   const recent=(a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'');
   if(s==='mine'){ensureOrder();v.sort((a,b)=>a.order-b.order)}
@@ -235,7 +235,7 @@ function render(){
   const card=b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.saga?`<span class="tag">${esc(b.saga)}${b.sagaN?' #'+esc(b.sagaN):''}</span>`:''}${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date&&(b.status||'leido')==='leido'?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`;
   let html='';
   if(s==='saga'){let g=null;v.forEach(b=>{const k=b.saga||'';if(k!==g){g=k;const n=v.filter(x=>(x.saga||'')===k).length;html+=`<h3 class="grp">${k?esc(k):'Sin saga'} <small>${n} libro${n>1?'s':''}</small></h3>`}html+=card(b)})}
-  else if(s==='mine')html=v.map((b,i)=>`<div class="mv">${card(b)}<div class="arr"><button type="button" data-mv="-1" data-for="${esc(b.id)}" aria-label="Subir" ${i?'':'disabled'}>▲</button><button type="button" data-mv="1" data-for="${esc(b.id)}" aria-label="Bajar" ${i<v.length-1?'':'disabled'}>▼</button></div></div>`).join('');
+  else if(s==='mine')html=v.map(b=>`<div class="mv" data-row="${esc(b.id)}"><div class="grip" aria-label="Arrastrar para ordenar"><svg viewBox="0 0 12 20" aria-hidden="true"><circle cx="3" cy="4" r="1.8"/><circle cx="9" cy="4" r="1.8"/><circle cx="3" cy="10" r="1.8"/><circle cx="9" cy="10" r="1.8"/><circle cx="3" cy="16" r="1.8"/><circle cx="9" cy="16" r="1.8"/></svg></div>${card(b)}</div>`).join('');
   else html=v.map(card).join('');
   $('list').innerHTML=html;
   $('sagas').innerHTML=[...new Set(books.map(b=>b.saga).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');
@@ -422,13 +422,34 @@ $('exp').onclick=async()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();note('Copia de '+books.length+' libros descargada ('+name+').')};
 $('imp').onclick=()=>$('impf').click();
 $('impf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const m=new Map(books.map(b=>[b.id,b]));arr.filter(b=>b&&b.id&&b.title).forEach(b=>m.set(b.id,b));books=[...m.values()];lsSave();render();note('Copia importada: '+arr.length+' libros.')}catch(err){note('Ese archivo no es una copia válida.')}e.target.value=''};
-const pick=e=>{const mv=e.target.closest('[data-mv]');if(mv){move(mv.dataset.for,+mv.dataset.mv);return}const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
-function move(id,d){const i=lastView.findIndex(b=>b.id===id),j=i+d;if(i<0||j<0||j>=lastView.length)return;const a=lastView[i],b=lastView[j];[a.order,b.order]=[b.order,a.order];lsSave();render();const el=document.querySelector(`[data-mv="${d}"][data-for="${CSS.escape(id)}"]`);if(el&&!el.disabled)el.focus()}
+const pick=e=>{if(Date.now()-dragEnd<300)return;const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
+let dragEnd=0;
+$('list').addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g)return;e.preventDefault();
+  const row=g.closest('.mv'),rows=[...$('list').querySelectorAll('.mv')],from=rows.indexOf(row);
+  const top=r=>r.getBoundingClientRect().top+scrollY,tops=rows.map(top),hs=rows.map(r=>r.offsetHeight),gap=rows[1]?tops[1]-tops[0]-hs[0]:12;
+  const y0=e.pageY;let to=from,dy=0,raf=0;
+  row.classList.add('drag');rows.forEach(r=>{if(r!==row)r.classList.add('anim')});
+  try{g.setPointerCapture(e.pointerId)}catch(err){}
+  const step=hs[from]+gap;
+  const upd=()=>{const c=tops[from]+hs[from]/2+dy;to=0;rows.forEach((r,k)=>{if(k!==from&&tops[k]+hs[k]/2<c)to++});
+    row.style.transform=`translateY(${dy}px)`;
+    rows.forEach((r,k)=>{if(k===from)return;let t=0;if(from<to&&k>from&&k<=to)t=-step;if(from>to&&k<from&&k>=to)t=step;r.style.transform=t?`translateY(${t}px)`:''})};
+  let lastY=e.clientY;
+  const scrollLoop=()=>{const m=70;let v=0;if(lastY<m)v=-8;else if(lastY>innerHeight-m)v=8;if(v){scrollBy(0,v);dy+=v;upd()}raf=requestAnimationFrame(scrollLoop)};raf=requestAnimationFrame(scrollLoop);
+  const mvF=ev=>{lastY=ev.clientY;dy=ev.pageY-y0;upd()};
+  const end=()=>{cancelAnimationFrame(raf);g.removeEventListener('pointermove',mvF);g.removeEventListener('pointerup',end);g.removeEventListener('pointercancel',end);
+    rows.forEach(r=>{r.style.transform='';r.classList.remove('anim','drag')});dragEnd=Date.now();
+    if(to!==from){const arr=[...lastView],ords=arr.map(b=>b.order).sort((a,b)=>a-b);const [it]=arr.splice(from,1);arr.splice(to,0,it);arr.forEach((b,k)=>b.order=ords[k]);lsSave()}
+    render()};
+  g.addEventListener('pointermove',mvF);g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+});
 $('list').onclick=pick;$('shelf').onclick=pick;
 $('per').onchange=()=>{per=$('per').value;render()};
-try{const sv=localStorage.getItem('bitacora-orden');if(sv){$('sort').value=sv;render()}}catch(e){}
-$('sort').addEventListener('change',()=>{try{localStorage.setItem('bitacora-orden',$('sort').value)}catch(e){}});
-$('q').oninput=render;$('sort').onchange=render;
+function setSort(v){sortV=v;$('sort').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));render()}
+$('sort').onclick=e=>{const b=e.target.closest('button');if(!b)return;try{localStorage.setItem('bitacora-orden',b.dataset.v)}catch(err){}setSort(b.dataset.v)};
+try{const sv=localStorage.getItem('bitacora-orden');if(sv&&$('sort').querySelector(`[data-v="${sv}"]`))setSort(sv)}catch(e){}
+$('q').oninput=render;
 }
 </script>
 
