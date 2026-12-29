@@ -77,6 +77,14 @@ h1{font:700 clamp(25px,7.4vw,50px)/1.05 "Space Grotesk",system-ui,sans-serif;let
 label{display:block;font-size:15px;font-weight:700;margin:12px 0 4px}
 .f{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 textarea.f{min-height:120px;resize:vertical}
+.saga{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.arr{display:flex;flex-direction:column;gap:6px}
+.arr button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.arr button:disabled{opacity:.3}
+.grp{grid-column:1/-1;margin:14px 0 0;font:700 20px/1.2 "Space Grotesk",sans-serif;display:flex;align-items:baseline;gap:8px}
+.grp small{font:500 14px Inter,sans-serif;color:var(--soft)}
+.grp:first-child{margin-top:0}
 .fecha{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,1fr);gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .found{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start;margin-top:14px;padding:12px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
@@ -132,6 +140,8 @@ textarea.f{min-height:120px;resize:vertical}
         <option value="date">Recientes</option>
         <option value="rating">Mejor nota</option>
         <option value="title">A–Z</option>
+        <option value="saga">Por saga</option>
+        <option value="mine">Mi orden</option>
       </select>
     </div>
     <div class="note" id="note" hidden></div>
@@ -171,6 +181,7 @@ textarea.f{min-height:120px;resize:vertical}
       </div>
     </div>
     <div id="opts" hidden></div>
+    <div class="saga"><div><label for="sg">Saga (opcional)</label><input class="f" id="sg" list="sagas" placeholder="Ej: Mistborn"><datalist id="sagas"></datalist></div><div><label for="sn">Nº</label><input class="f" id="sn" inputmode="numeric" maxlength="3"></div></div>
     <label>Valoración</label>
     <div class="stars" id="stars"></div>
     <div class="row">
@@ -212,11 +223,23 @@ function cover(b,cls){
 const starStr=n=>'★'.repeat(n)+`<i>${'★'.repeat(5-n)}</i>`;
 
 let per=String(new Date().getFullYear());
+let lastView=[];
+function ensureOrder(){const miss=books.filter(b=>typeof b.order!=='number');if(!miss.length)return;let mx=Math.max(0,...books.filter(b=>typeof b.order==='number').map(b=>b.order));miss.sort((a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'')).forEach(b=>b.order=++mx);lsSave()}
 function render(){
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value;
-  let v=books.filter(b=>!q||(b.title+' '+b.author+' '+(b.genre||'')).toLowerCase().includes(q));
-  v.sort(s==='rating'?(a,b)=>(b.rating||0)-(a.rating||0):s==='title'?(a,b)=>a.title.localeCompare(b.title,'es'):(a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||''));
-  $('list').innerHTML=v.map(b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date&&(b.status||'leido')==='leido'?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`).join('');
+  let v=books.filter(b=>!q||(b.title+' '+b.author+' '+(b.genre||'')+' '+(b.saga||'')).toLowerCase().includes(q));
+  const recent=(a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'');
+  if(s==='mine'){ensureOrder();v.sort((a,b)=>a.order-b.order)}
+  else if(s==='saga')v.sort((a,b)=>(!a.saga-!b.saga)||(a.saga||'').localeCompare(b.saga||'','es')||((+a.sagaN||999)-(+b.sagaN||999))||a.title.localeCompare(b.title,'es'));
+  else v.sort(s==='rating'?(a,b)=>(b.rating||0)-(a.rating||0):s==='title'?(a,b)=>a.title.localeCompare(b.title,'es'):recent);
+  const card=b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.saga?`<span class="tag">${esc(b.saga)}${b.sagaN?' #'+esc(b.sagaN):''}</span>`:''}${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date&&(b.status||'leido')==='leido'?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`;
+  let html='';
+  if(s==='saga'){let g=null;v.forEach(b=>{const k=b.saga||'';if(k!==g){g=k;const n=v.filter(x=>(x.saga||'')===k).length;html+=`<h3 class="grp">${k?esc(k):'Sin saga'} <small>${n} libro${n>1?'s':''}</small></h3>`}html+=card(b)})}
+  else if(s==='mine')html=v.map((b,i)=>`<div class="mv">${card(b)}<div class="arr"><button type="button" data-mv="-1" data-for="${esc(b.id)}" aria-label="Subir" ${i?'':'disabled'}>▲</button><button type="button" data-mv="1" data-for="${esc(b.id)}" aria-label="Bajar" ${i<v.length-1?'':'disabled'}>▼</button></div></div>`).join('');
+  else html=v.map(card).join('');
+  $('list').innerHTML=html;
+  $('sagas').innerHTML=[...new Set(books.map(b=>b.saga).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');
+  lastView=v;
   $('empty').hidden=books.length>0;
   const now=new Date(),cy=now.getFullYear()+'';
   const yrs=[...new Set(books.map(b=>(b.date||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)).concat(cy))].sort().reverse();
@@ -355,7 +378,7 @@ $('stars').onclick=e=>{const n=+e.target.dataset.n;if(n){rating=rating===n?0:n;d
 function open(b){
   editing=b||null;lastLook='';opts=[];draft={cover:b?.cover||''};rating=b?.rating||0;
   $('ftitle').textContent=b?'Editar libro':'Nuevo libro';
-  $('t').value=b?.title||'';$('au').value=b?.author||'';$('pg').value=b?.pages||'';$('yr').value=b?.year||'';$('gn').value=b?.genre||'';
+  $('t').value=b?.title||'';$('au').value=b?.author||'';$('pg').value=b?.pages||'';$('yr').value=b?.year||'';$('gn').value=b?.genre||'';$('sg').value=b?.saga||'';$('sn').value=b?.sagaN||'';
   $('rv').value=b?.review||'';$('stt').value=b?.status||'leido';setFecha(b?b.date||'':new Date().toISOString().slice(0,7));
   $('lmsg').textContent='';$('delRow').hidden=!b;$('del').textContent='Eliminar libro';delArm=false;
   drawStars();drawFound();showFecha();$('veil').hidden=false;if(!b)setTimeout(()=>$('t').focus(),50);
@@ -381,7 +404,7 @@ $('photo').onchange=async e=>{
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  const b={id:editing?.id||('b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:$('t').value.trim(),author:$('au').value.trim(),pages:parseInt($('pg').value)||'',year:parseInt($('yr').value)||'',genre:$('gn').value.trim(),cover:draft.cover||'',rating,review:$('rv').value.trim(),status:$('stt').value,date:$('stt').value==='leido'?getFecha():'',created:editing?.created||new Date().toISOString()};
+  const b={id:editing?.id||('b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:$('t').value.trim(),author:$('au').value.trim(),pages:parseInt($('pg').value)||'',year:parseInt($('yr').value)||'',genre:$('gn').value.trim(),saga:$('sg').value.trim(),sagaN:parseInt($('sn').value)||'',order:typeof editing?.order==='number'?editing.order:Math.min(0,...books.map(x=>typeof x.order==='number'?x.order:0))-1,cover:draft.cover||'',rating,review:$('rv').value.trim(),status:$('stt').value,date:$('stt').value==='leido'?getFecha():'',created:editing?.created||new Date().toISOString()};
   if(!b.title)return;
   $('save').disabled=true;
   try{await persist(b);close()}catch(err){$('lmsg').textContent='No se pudo guardar. Intenta de nuevo.'}
@@ -399,9 +422,12 @@ $('exp').onclick=async()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();note('Copia de '+books.length+' libros descargada ('+name+').')};
 $('imp').onclick=()=>$('impf').click();
 $('impf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const m=new Map(books.map(b=>[b.id,b]));arr.filter(b=>b&&b.id&&b.title).forEach(b=>m.set(b.id,b));books=[...m.values()];lsSave();render();note('Copia importada: '+arr.length+' libros.')}catch(err){note('Ese archivo no es una copia válida.')}e.target.value=''};
-const pick=e=>{const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
+const pick=e=>{const mv=e.target.closest('[data-mv]');if(mv){move(mv.dataset.for,+mv.dataset.mv);return}const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
+function move(id,d){const i=lastView.findIndex(b=>b.id===id),j=i+d;if(i<0||j<0||j>=lastView.length)return;const a=lastView[i],b=lastView[j];[a.order,b.order]=[b.order,a.order];lsSave();render();const el=document.querySelector(`[data-mv="${d}"][data-for="${CSS.escape(id)}"]`);if(el&&!el.disabled)el.focus()}
 $('list').onclick=pick;$('shelf').onclick=pick;
 $('per').onchange=()=>{per=$('per').value;render()};
+try{const sv=localStorage.getItem('bitacora-orden');if(sv){$('sort').value=sv;render()}}catch(e){}
+$('sort').addEventListener('change',()=>{try{localStorage.setItem('bitacora-orden',$('sort').value)}catch(e){}});
 $('q').oninput=render;$('sort').onchange=render;
 }
 </script>
