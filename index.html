@@ -27,6 +27,11 @@ body{background:var(--bg);color:var(--ink);font:18px/1.5 "EB Garamond",Georgia,s
 .wrap{max-width:1000px;margin:0 auto}
 h1{font:400 clamp(34px,7.5vw,52px)/1.05 "IM Fell English",Georgia,serif;letter-spacing:-.01em;margin:0;color:#f6e3b4;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:560px;margin:14px 0 18px;color:#d9c095;font-size:15px;line-height:1.2;border-top:1px solid rgba(201,162,74,.45);border-bottom:1px solid rgba(201,162,74,.45);padding-block:10px}
+.per{display:flex;align-items:center;gap:8px;margin-top:16px;color:#d9c095;font-size:15px}
+.per label{margin:0;font-weight:400}
+.per select{font:600 16px "EB Garamond",Georgia,serif;color:#f6e3b4;background:rgba(0,0,0,.25);border:1px solid rgba(201,162,74,.6);border-radius:5px;padding:5px 8px;min-height:36px}
+.per option{color:#000}
+.stats{margin-top:10px!important}
 .stats b{display:block;font:400 28px/1 "IM Fell English",Georgia,serif;color:var(--brass);margin-bottom:3px}
 .shelf{display:flex;align-items:flex-end;gap:5px;overflow-x:auto;padding:10px 2px 0;min-height:150px;scrollbar-width:none}
 .shelf::-webkit-scrollbar{display:none}
@@ -93,6 +98,7 @@ textarea.f{min-height:120px;resize:vertical;background-image:repeating-linear-gr
   <div class="wrap">
     <h1>Mi bitácora de lecturas</h1>
     <span class="firma"><svg viewBox="0 0 64 64" aria-hidden="true"><mask id="calado"><rect width="64" height="64" rx="16" fill="#fff"/><path d="M17 46V20l15 17 15-17v26" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="12" r="5"/></mask><rect width="64" height="64" fill="currentColor" mask="url(#calado)"/></svg><span>App by <b>Michel Montégu</b></span></span>
+    <div class="per"><label for="per">Resumen de</label><select id="per"></select></div>
     <div class="stats" id="stats"></div>
     <div class="shelf" id="shelf"></div>
   </div>
@@ -166,6 +172,10 @@ textarea.f{min-height:120px;resize:vertical;background-image:repeating-linear-gr
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function setFecha(d){const [y,m,dd]=(d||'').split('-');$('dy').value=y||'';$('dm').value=m||'';$('dd').value=dd||''}
+function getFecha(){const y=$('dy').value.trim();if(!/^\d{4}$/.test(y))return '';const m=$('dm').value;if(!m)return y;const d=$('dd').value;return d?`${y}-${m}-${d}`:`${y}-${m}`}
+const fechaTxt=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return (dd?(+dd)+' de ':'')+(m?MESES[+m-1]+' de ':'')+y};
 const COLORS=['#6b1e18','#1f3d2b','#2a3550','#5a3a1e','#7a2e1f','#3b2a4a','#2e4a3a','#4e1f2a','#6a4a22','#233040'];
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
 const GENRES={'fiction':'Ficción','juvenile fiction':'Juvenil','biography & autobiography':'Biografía','history':'Historia','science':'Ciencia','philosophy':'Filosofía','poetry':'Poesía','self-help':'Autoayuda','business & economics':'Negocios y economía','psychology':'Psicología','religion':'Religión','literary criticism':'Crítica literaria','social science':'Ciencias sociales','political science':'Política','comics & graphic novels':'Cómic y novela gráfica','drama':'Teatro','travel':'Viajes','cooking':'Cocina','art':'Arte','true crime':'Crimen real','science fiction':'Ciencia ficción','fantasy':'Fantasía','mystery':'Misterio','thriller':'Suspenso','romance':'Romance','horror':'Terror','literary fiction':'Ficción literaria','health & fitness':'Salud','education':'Educación','technology & engineering':'Tecnología','computers':'Informática','mathematics':'Matemáticas','nature':'Naturaleza','music':'Música','sports & recreation':'Deportes','humor':'Humor','young adult fiction':'Juvenil'};
@@ -179,15 +189,23 @@ function cover(b,cls){
 }
 const starStr=n=>'★'.repeat(n)+`<i>${'★'.repeat(5-n)}</i>`;
 
+let per=String(new Date().getFullYear());
 function render(){
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value;
   let v=books.filter(b=>!q||(b.title+' '+b.author+' '+(b.genre||'')).toLowerCase().includes(q));
   v.sort(s==='rating'?(a,b)=>(b.rating||0)-(a.rating||0):s==='title'?(a,b)=>a.title.localeCompare(b.title,'es'):(a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||''));
   $('list').innerHTML=v.map(b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`).join('');
   $('empty').hidden=books.length>0;
-  const read=books.filter(b=>(b.status||'leido')==='leido'),yr=new Date().getFullYear()+'';
-  const pages=read.reduce((t,b)=>t+(+b.pages||0),0),rated=books.filter(b=>b.rating),avg=rated.length?(rated.reduce((t,b)=>t+b.rating,0)/rated.length).toFixed(1):'–';
-  $('stats').innerHTML=`<div><b>${read.length}</b>libros leídos</div><div><b>${read.filter(b=>(b.date||'').startsWith(yr)).length}</b>en ${yr}</div><div><b>${pages.toLocaleString('es')}</b>páginas</div><div><b>${avg}</b>valoración media</div>`;
+  const now=new Date(),cy=now.getFullYear()+'';
+  const yrs=[...new Set(books.map(b=>(b.date||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)).concat(cy))].sort().reverse();
+  if(per!=='todos'&&!yrs.includes(per))per=cy;
+  $('per').innerHTML=yrs.map(y=>`<option value="${y}">${y}</option>`).join('')+'<option value="todos">Todos los años</option>';$('per').value=per;
+  const all=per==='todos',inP=b=>all||(b.date||'').startsWith(per);
+  const read=books.filter(b=>(b.status||'leido')==='leido'&&inP(b));
+  const pages=read.reduce((t,b)=>t+(+b.pages||0),0),rated=read.filter(b=>b.rating),avg=rated.length?(rated.reduce((t,b)=>t+b.rating,0)/rated.length).toFixed(1):'–';
+  const months=all?0:(per===cy?now.getMonth()+1:12);
+  const fourth=all?`<div><b>${books.filter(b=>b.status==='leyendo').length}</b>leyendo ahora</div>`:`<div><b>${(read.length/months).toLocaleString('es',{maximumFractionDigits:1})}</b>libros por mes</div>`;
+  $('stats').innerHTML=`<div><b>${read.length}</b>libros leídos</div><div><b>${pages.toLocaleString('es')}</b>páginas</div><div><b>${avg}</b>valoración media</div>${fourth}`;
   const sh=[...books].sort((a,b)=>(b.date||b.created||'').localeCompare(a.date||a.created||'')).slice(0,24);
   $('shelf').innerHTML=sh.map(b=>cover(b)).join('')+(sh.length<6?`<div class="ghost">${sh.length?'Sigue llenando tu estante':'Tu primer libro irá aquí'}</div>`:'');
 }
@@ -298,10 +316,6 @@ function drawFound(){
 /* ---------- form ---------- */
 function drawStars(){$('stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" class="${n<=rating?'on':''}" aria-label="${n} estrella${n>1?'s':''}">★</button>`).join('')}
 $('stars').onclick=e=>{const n=+e.target.dataset.n;if(n){rating=rating===n?0:n;drawStars()}};
-const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-function setFecha(d){const [y,m,dd]=(d||'').split('-');$('dy').value=y||'';$('dm').value=m||'';$('dd').value=dd||''}
-function getFecha(){const y=$('dy').value.trim();if(!/^\d{4}$/.test(y))return '';const m=$('dm').value;if(!m)return y;const d=$('dd').value;return d?`${y}-${m}-${d}`:`${y}-${m}`}
-const fechaTxt=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return (dd?(+dd)+' de ':'')+(m?MESES[+m-1]+' de ':'')+y};
 function open(b){
   editing=b||null;lastLook='';draft={cover:b?.cover||''};rating=b?.rating||0;
   $('ftitle').textContent=b?'Editar libro':'Nuevo libro';
@@ -349,6 +363,7 @@ $('imp').onclick=()=>$('impf').click();
 $('impf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const m=new Map(books.map(b=>[b.id,b]));arr.filter(b=>b&&b.id&&b.title).forEach(b=>m.set(b.id,b));books=[...m.values()];lsSave();render();note('Copia importada: '+arr.length+' libros.')}catch(err){note('Ese archivo no es una copia válida.')}e.target.value=''};
 const pick=e=>{const el=e.target.closest('[data-id]');if(!el)return;const b=books.find(x=>x.id===el.dataset.id);if(b)open(b)};
 $('list').onclick=pick;$('shelf').onclick=pick;
+$('per').onchange=()=>{per=$('per').value;render()};
 $('q').oninput=render;$('sort').onchange=render;
 }
 </script>
