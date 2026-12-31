@@ -84,6 +84,7 @@ textarea.f{min-height:120px;resize:vertical}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 6px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:0 0 auto;font:600 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:99px;padding:7px 13px;min-height:36px;cursor:pointer}
+.seg{padding:0;gap:4px}.seg button{flex:1 1 0;min-height:44px;border-radius:6px;padding:7px 4px}
 .chips button.on{background:var(--green);border-color:var(--green);color:var(--cream)}
 .mv{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px;align-items:stretch;position:relative}
 .grip{display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--soft);border-radius:6px;user-select:none;-webkit-user-select:none}
@@ -194,6 +195,7 @@ textarea.f{min-height:120px;resize:vertical}
     <div class="stars" id="stars"></div>
     <div class="row">
       <div><label for="stt">Estado</label><select class="f" id="stt"><option value="leido">Leído</option><option value="leyendo">Leyendo</option><option value="abandonado">Abandonado</option></select></div>
+      <div><label>Lectura</label><div class="chips seg" id="rl" role="group" aria-label="Tipo de lectura"><button type="button" data-v="0" class="on">Nueva</button><button type="button" data-v="1">Relectura</button></div></div>
     </div>
     <div id="fechaBox">
     <label for="dm">Terminado (opcional)</label>
@@ -241,7 +243,7 @@ function render(){
   if(s==='mine'){ensureOrder();v.sort((a,b)=>a.order-b.order)}
   else if(s==='saga')v.sort((a,b)=>(!a.saga-!b.saga)||(a.saga||'').localeCompare(b.saga||'','es')||((+a.sagaN||999)-(+b.sagaN||999))||a.title.localeCompare(b.title,'es'));
   else v.sort(s==='rating'?(a,b)=>(b.rating||0)-(a.rating||0):s==='title'?(a,b)=>a.title.localeCompare(b.title,'es'):recent);
-  const card=b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.saga?`<span class="tag">${esc(b.saga)}${b.sagaN?' #'+esc(b.sagaN):''}</span>`:''}${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date&&(b.status||'leido')==='leido'?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`;
+  const card=b=>`<button class="item" data-id="${esc(b.id)}">${cover(b)}<div><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="st" aria-label="${b.rating||0} de 5 estrellas">${starStr(b.rating||0)}</div><div class="tags">${b.reread?'<span class="tag">Relectura</span>':''}${b.saga?`<span class="tag">${esc(b.saga)}${b.sagaN?' #'+esc(b.sagaN):''}</span>`:''}${b.genre?`<span class="tag">${esc(b.genre)}</span>`:''}${b.pages?`<span class="tag">${esc(b.pages)} págs.</span>`:''}${b.date&&(b.status||'leido')==='leido'?`<span class="tag">${esc(fechaTxt(b.date))}</span>`:''}${b.status&&b.status!=='leido'?`<span class="tag">${b.status==='leyendo'?'Leyendo':'Abandonado'}</span>`:''}</div>${b.review?`<div class="rv">${esc(b.review)}</div>`:''}</div></button>`;
   let html='';
   if(s==='saga'){let g=null;v.forEach(b=>{const k=b.saga||'';if(k!==g){g=k;const n=v.filter(x=>(x.saga||'')===k).length;html+=`<h3 class="grp">${k?esc(k):'Sin saga'} <small>${n} libro${n>1?'s':''}</small></h3>`}html+=card(b)})}
   else if(s==='mine')html=v.map(b=>`<div class="mv" data-row="${esc(b.id)}"><div class="grip" aria-label="Arrastrar para ordenar"><svg viewBox="0 0 12 20" aria-hidden="true"><circle cx="3" cy="4" r="1.8"/><circle cx="9" cy="4" r="1.8"/><circle cx="3" cy="10" r="1.8"/><circle cx="9" cy="10" r="1.8"/><circle cx="3" cy="16" r="1.8"/><circle cx="9" cy="16" r="1.8"/></svg></div>${card(b)}</div>`).join('');
@@ -387,7 +389,7 @@ $('stars').onclick=e=>{const n=+e.target.dataset.n;if(n){rating=rating===n?0:n;d
 function open(b){
   editing=b||null;lastLook='';opts=[];draft={cover:b?.cover||''};rating=b?.rating||0;
   $('ftitle').textContent=b?'Editar libro':'Nuevo libro';
-  $('t').value=b?.title||'';$('au').value=b?.author||'';$('pg').value=b?.pages||'';$('yr').value=b?.year||'';$('gn').value=b?.genre||'';$('sg').value=b?.saga||'';$('sn').value=b?.sagaN||'';
+  $('t').value=b?.title||'';$('au').value=b?.author||'';$('pg').value=b?.pages||'';$('yr').value=b?.year||'';$('gn').value=b?.genre||'';setRl(!!b?.reread);$('sg').value=b?.saga||'';$('sn').value=b?.sagaN||'';
   $('rv').value=b?.review||'';$('stt').value=b?.status||'leido';setFecha(b?b.date||'':new Date().toISOString().slice(0,7));
   $('lmsg').textContent='';$('delRow').hidden=!b;$('del').textContent='Eliminar libro';delArm=false;
   drawStars();drawFound();showFecha();$('veil').hidden=false;if(!b)setTimeout(()=>$('t').focus(),50);
@@ -397,6 +399,8 @@ $('add').onclick=()=>open();
 $('cancel').onclick=close;
 $('veil').onclick=e=>{if(e.target===$('veil'))close()};
 $('look').onclick=lookup;
+let rl=false;function setRl(v){rl=v;$('rl').querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===v))}
+$('rl').onclick=e=>{const b=e.target.closest('button');if(b)setRl(b.dataset.v==='1')};
 function showFecha(){$('fechaBox').hidden=$('stt').value!=='leido'}
 $('stt').onchange=showFecha;
 const autoLook=()=>{clearTimeout(autoT);autoT=setTimeout(()=>{const t=$('t').value.trim(),a=$('au').value.trim();if(t.length>2&&!$('look').disabled&&t+'|'+a!==lastLook&&!editing)lookup()},1200)};
@@ -413,7 +417,7 @@ $('photo').onchange=async e=>{
 };
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  const b={id:editing?.id||('b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:$('t').value.trim(),author:$('au').value.trim(),pages:parseInt($('pg').value)||'',year:parseInt($('yr').value)||'',genre:$('gn').value.trim(),saga:$('sg').value.trim(),sagaN:parseInt($('sn').value)||'',order:typeof editing?.order==='number'?editing.order:Math.min(0,...books.map(x=>typeof x.order==='number'?x.order:0))-1,cover:draft.cover||'',rating,review:$('rv').value.trim(),status:$('stt').value,date:$('stt').value==='leido'?getFecha():'',created:editing?.created||new Date().toISOString()};
+  const b={id:editing?.id||('b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:$('t').value.trim(),author:$('au').value.trim(),pages:parseInt($('pg').value)||'',year:parseInt($('yr').value)||'',genre:$('gn').value.trim(),reread:rl,saga:$('sg').value.trim(),sagaN:parseInt($('sn').value)||'',order:typeof editing?.order==='number'?editing.order:Math.min(0,...books.map(x=>typeof x.order==='number'?x.order:0))-1,cover:draft.cover||'',rating,review:$('rv').value.trim(),status:$('stt').value,date:$('stt').value==='leido'?getFecha():'',created:editing?.created||new Date().toISOString()};
   if(!b.title)return;
   $('save').disabled=true;
   try{await persist(b);close()}catch(err){$('lmsg').textContent='No se pudo guardar. Intenta de nuevo.'}
